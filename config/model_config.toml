@@ -1,0 +1,6 @@
+[model]
+name = "WideResNet"
+depth = 28
+width_factor = 10
+num_classes = 10
+dropout_rate = 0.3

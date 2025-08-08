@@ -9,7 +9,7 @@ import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from loguru import logger
 from src.config import Config
-from src.utils import average_metrics
+from src.utils import average_metrics, collect_bn_stats
 
 
 def setup_distributed_training(config: Config) -> tuple[torch.device, int, int]:
@@ -256,6 +256,7 @@ def train_model(
         train_loss = train_epoch(
             model, train_loader, optimizer, scheduler, criterion, device
         )
+        collect_bn_stats(train_loader, model, device)
 
         val_loss, val_acc = validate_epoch(model, val_loader, criterion, device)
 
@@ -267,7 +268,8 @@ def train_model(
                     "train_loss": train_loss,
                     "val_loss": val_loss,
                     "val_accuracy": val_acc,
-                }
+                },
+                step=epoch + 1,
             )
         logger.info(f"[Epoch {epoch + 1}] Train Loss: {train_loss:.6f}")
         logger.info(

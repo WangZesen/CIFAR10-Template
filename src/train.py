@@ -46,7 +46,10 @@ def main() -> None:
 
     # Initialize distributed process group if needed
     if world_size > 1:
-        dist.init_process_group(backend=configs.distributed.backend)
+        dist.init_process_group(
+            backend=configs.distributed.backend,
+            init_method=configs.distributed.init_method,
+        )
         torch.cuda.set_device(local_rank)
 
     # Set seed for random processes

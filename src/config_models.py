@@ -1,6 +1,7 @@
 import os
 from pydantic import BaseModel, Field
 from functools import cached_property
+from typing import Literal
 
 
 class _BaseModel(BaseModel):
@@ -10,7 +11,9 @@ class _BaseModel(BaseModel):
 
 
 class ModelConfig(_BaseModel):
-    name: str = Field(default="", description="Name of the model")
+    name: Literal["WideResNet"] = Field(
+        default="WideResNet", description="Name of the model"
+    )
     depth: int = Field(default=1, description="Depth of the model")
     width_factor: int = Field(default=1, description="Width factor of the model")
     num_classes: int = Field(default=1, description="Number of classes in the model")
@@ -37,9 +40,9 @@ class LoggingConfig(_BaseModel):
 
 
 class DistributedConfig(_BaseModel):
-    backend: str = Field(default="cuda", description="Backend for distributed training")
+    backend: str = Field(default="nccl", description="Backend for distributed training")
     init_method: str = Field(
-        default="env", description="Initialization method for distributed training"
+        default="env://", description="Initialization method for distributed training"
     )
 
     @cached_property

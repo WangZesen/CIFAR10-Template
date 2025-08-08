@@ -1,5 +1,6 @@
 import os
-from pydantic import BaseModel, Field
+import time
+from pydantic import BaseModel, Field, computed_field
 from functools import cached_property
 from typing import Literal
 
@@ -35,8 +36,14 @@ class TrainingConfig(_BaseModel):
 class LoggingConfig(_BaseModel):
     log_dir: str = Field(default="./logs", description="Directory for logging")
     wandb_project: str = Field(
-        default="my_project", description="Weights and Biases project name"
+        default="cifar10-train", description="Weights and Biases project name"
     )
+    sub_log_dir: str = Field(default_factory=lambda: time.strftime("%m%d-%H%M%S"), repr=False)
+
+    @computed_field
+    @cached_property
+    def exp_log_dir(self) -> str:
+        return os.path.join(self.log_dir, self.sub_log_dir)
 
 
 class DistributedConfig(_BaseModel):
@@ -66,7 +73,7 @@ class SlurmConfig(_BaseModel):
     gpus_per_node: int = Field(
         default=1, description="Number of GPUs per node for Slurm"
     )
-    time_limit: str = Field(default="01:00:00", description="Time limit for Slurm")
+    time_limit: str = Field(default="04:00:00", description="Time limit for Slurm")
     gpu_model: str = Field(default="A40", description="GPU model for Slurm")
 
     @cached_property

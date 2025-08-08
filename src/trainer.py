@@ -240,15 +240,7 @@ def train_model(
     # Setup scheduler
     scheduler = create_scheduler(optimizer, config, len(train_loader))
 
-    # Setup wandb logging
     logging_config = config.logging
-    if rank == 0 and logging_config.wandb_project:
-        wandb.init(
-            project=logging_config.wandb_project,
-            config=config.model_dump(),
-            dir=os.environ.get("TMPDIR", "/tmp"),
-            save_code=True
-        )
 
     # Training loop
     train_config = config.training
@@ -285,13 +277,21 @@ def train_model(
         # Save best model
         if rank == 0 and val_acc > best_acc:
             best_acc = val_acc
-            save_path = os.path.join(logging_config.log_dir, "best_model.pth")
+            save_path = os.path.join(logging_config.exp_log_dir, "checkpoints", "best_model.pth")
             os.makedirs(os.path.dirname(save_path), exist_ok=True)
             if isinstance(model, DDP):
                 torch.save(model.module.state_dict(), save_path)
             else:
                 torch.save(model.state_dict(), save_path)
             logger.info(f"Saved best model with accuracy: {best_acc:.2f}%")
+        if rank == 0 and epoch == train_config.epochs - 1:
+            save_path = os.path.join(logging_config.exp_log_dir, "checkpoints", "final_model.pth")
+            os.makedirs(os.path.dirname(save_path), exist_ok=True)
+            if isinstance(model, DDP):
+                torch.save(model.module.state_dict(), save_path)
+            else:
+                torch.save(model.state_dict(), save_path)
+            logger.info("Saved final model.")
 
     # Cleanup distributed training
     if distributed:

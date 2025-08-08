@@ -31,32 +31,17 @@ The project uses TOML files for configuration:
 
 ## Usage
 
-### Single GPU Training
-
-```bash
-python -m src.train
-```
-
 ### Distributed Training with SLURM
 
 ```bash
-python scripts/launch_slurm.py config/model_config.toml config/train_config.toml config/dist_config.toml
+uv run -m src.launch_slurm config/model_config.toml config/train_config.toml config/dist_config.toml
 ```
 
 This will submit a job to SLURM with parameters from the specified configuration files, where later files override earlier ones.
 
 ## Dependencies
 
-Dependencies are managed with `uv` and specified in `pyproject.toml`:
-
-- torch
-- torchvision
-- loguru
-- pandas
-- pydantic
-- tomli
-- tomli-w
-- wandb
+Dependencies are managed with `uv` and specified in [`pyproject.toml`](./pyproject.toml):
 
 Install dependencies with:
 

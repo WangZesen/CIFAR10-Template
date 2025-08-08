@@ -1,4 +1,6 @@
+import wandb
 import torch
+import tomli_w
 import numpy as np
 import random
 from loguru import logger
@@ -8,7 +10,7 @@ import torch.distributed as dist
 
 from src.config import load_all_configs
 from src.model import create_model
-from data import get_cifar10_loaders
+from src.data import get_cifar10_loaders
 from src.trainer import train_model
 
 
@@ -23,6 +25,9 @@ def main() -> None:
 
     The configuration files are passed as command-line arguments.
     """
+    # Enable cuDNN benchmark mode for faster training
+    torch.backends.cudnn.benchmark = True
+
     # Load all configurations from command-line arguments
     config_files: list[str] = sys.argv[1:]
     configs = load_all_configs(config_files)
@@ -36,7 +41,7 @@ def main() -> None:
         logger.remove(0)
         logger.add(sys.stdout, level="INFO")
         logger.add(
-            os.path.join(configs.logging.log_dir, "train.log"),
+            os.path.join(configs.logging.exp_log_dir, "train.log"),
             level="INFO",
             rotation="100 MB",
         )
@@ -64,6 +69,20 @@ def main() -> None:
     # Get data loaders
     train_loader, val_loader = get_cifar10_loaders(configs, rank)
     logger.info("Created data loaders")
+
+    # Setup wandb logging
+    logging_config = configs.logging
+    if rank == 0 and logging_config.wandb_project:
+        wandb.init(
+            project=logging_config.wandb_project,
+            config=configs.model_dump(),
+            dir=os.environ.get("TMPDIR", "/tmp"),
+            save_code=True
+        )
+        logger.info(configs.model_dump())
+    if rank == 0:
+        with open(os.path.join(logging_config.exp_log_dir, "config.toml"), "wb") as f:
+            tomli_w.dump(configs.model_dump(), f)
 
     # Train model
     train_model(model, train_loader, val_loader, configs)

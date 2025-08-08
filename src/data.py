@@ -35,9 +35,6 @@ def get_cifar10_transforms() -> tuple[transforms.Compose, transforms.Compose]:
 
 def _optimize_dataloader_settings():
     """Configure optimal dataloader settings for maximum performance."""
-    # Enable faster file I/O
-    torch.backends.cudnn.benchmark = True  # Optimize conv operations
-
     # Set optimal number of threads for data loading
     # Use all available CPU cores but cap at reasonable limit
     num_workers = min(os.cpu_count() or 4, 16)
@@ -90,7 +87,8 @@ def get_cifar10_loaders(config: Config, rank: int) -> tuple[DataLoader, DataLoad
             num_replicas=config.distributed.world_size,
             rank=config.distributed.rank,
             drop_last=True,
-            shuffle=True,  # Enable shuffling for better convergence
+            shuffle=True,
+            seed=config.training.seed,
         )
         val_sampler = DistributedSampler(
             val_dataset,
@@ -119,7 +117,7 @@ def get_cifar10_loaders(config: Config, rank: int) -> tuple[DataLoader, DataLoad
     else:
         train_loader = DataLoader(
             train_dataset,
-            batch_size=config.training.batch_size // config.distributed.world_size,
+            batch_size=config.training.batch_size,
             shuffle=True,
             **loader_kwargs,
         )
@@ -129,7 +127,7 @@ def get_cifar10_loaders(config: Config, rank: int) -> tuple[DataLoader, DataLoad
         val_kwargs["drop_last"] = False
         val_loader = DataLoader(
             val_dataset,
-            batch_size=config.training.batch_size // config.distributed.world_size,
+            batch_size=config.training.batch_size,
             shuffle=False,
             **val_kwargs,
         )

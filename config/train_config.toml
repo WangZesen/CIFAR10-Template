@@ -1,13 +1,17 @@
 [training]
 batch_size = 128
 learning_rate = 0.1
+epochs = 200
+seed = 42
+[training.optim]
+name = "sgd"
 momentum = 0.9
 weight_decay = 5e-4
-epochs = 200
-lr_scheduler = "cosine_annealing"
-lr_decay_rate = 0.1
-warmup_epochs = 5
-seed = 42
+[training.lr_scheduler]
+name = "cosine_annealing"
+warmup_epochs = 10
+warmup_decay_rate = 0.1
+eta_min = 0.0
 
 [logging]
 log_dir = "logs"

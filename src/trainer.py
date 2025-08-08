@@ -3,13 +3,14 @@ import wandb
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.optim.lr_scheduler import CosineAnnealingLR, LRScheduler
+from torch.optim.lr_scheduler import LRScheduler
 from torch.utils.data import DistributedSampler
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 from loguru import logger
 from src.config import Config
 from src.utils import average_metrics, collect_bn_stats
+from src.optim import create_optimizer, create_scheduler
 
 
 def setup_distributed_training(config: Config) -> tuple[torch.device, int, int]:
@@ -55,74 +56,11 @@ def cleanup_distributed_training() -> None:
         dist.destroy_process_group()
 
 
-def create_optimizer(model: torch.nn.Module, config: Config) -> optim.Optimizer:
-    """Create optimizer based on configuration.
-
-    Args:
-        model: PyTorch model whose parameters will be optimized
-        config: Configuration object containing optimizer settings
-
-    Returns:
-        Configured optimizer
-    """
-    train_config = config.training
-    optimizer = optim.SGD(
-        model.parameters(),
-        lr=train_config.learning_rate,
-        momentum=train_config.momentum,
-        weight_decay=train_config.weight_decay,
-    )
-    return optimizer
-
-
-def create_scheduler(
-    optimizer: optim.Optimizer, config: Config, num_batches: int
-) -> LRScheduler | None:
-    """Create learning rate scheduler based on configuration.
-
-    Args:
-        optimizer: Optimizer to be used with the scheduler
-        config: Configuration object containing scheduler settings
-        num_batches: Number of batches per epoch
-
-    Returns:
-        Configured learning rate scheduler or None if not specified
-    """
-    train_config = config.training
-
-    if train_config.lr_scheduler == "cosine_annealing":
-        warmup_steps = train_config.warmup_epochs * num_batches
-        if warmup_steps > 0:
-            warmup_scheduler = optim.lr_scheduler.LinearLR(
-                optimizer,
-                start_factor=config.training.lr_decay_rate,
-                total_iters=warmup_steps,
-            )
-            cosine_scheduler = optim.lr_scheduler.CosineAnnealingLR(
-                optimizer,
-                T_max=(train_config.epochs - train_config.warmup_epochs) * num_batches,
-                eta_min=0.0,
-            )
-            scheduler = optim.lr_scheduler.SequentialLR(
-                optimizer,
-                schedulers=[warmup_scheduler, cosine_scheduler],
-                milestones=[warmup_steps],
-            )
-        else:
-            scheduler = CosineAnnealingLR(
-                optimizer, T_max=train_config.epochs * num_batches, eta_min=0.0
-            )
-    else:
-        scheduler = None
-
-    return scheduler
-
-
 def train_epoch(
     model: torch.nn.Module,
     train_loader: torch.utils.data.DataLoader,
     optimizer: optim.Optimizer,
-    scheduler: LRScheduler | None,
+    scheduler: LRScheduler,
     criterion: nn.Module,
     device: torch.device,
 ) -> float:
@@ -152,9 +90,7 @@ def train_epoch(
         loss = criterion(output, target)
         loss.backward()
         optimizer.step()
-
-        if scheduler is not None:
-            scheduler.step()
+        scheduler.step()
 
         train_loss += loss.item()
         total += target.size(0)

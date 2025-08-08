@@ -1,8 +1,5 @@
-[distributed]
-backend = "nccl"
-init_method = "env://"
-
 [slurm]
 num_nodes = 1
 gpus_per_node = 4
 time_limit = "04:00:00"
+gpu_model = "A40"

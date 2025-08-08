@@ -2,7 +2,7 @@ import os
 import time
 from pydantic import BaseModel, Field, computed_field
 from functools import cached_property
-from typing import Literal
+from typing import Literal, Union
 
 
 class _BaseModel(BaseModel):
@@ -21,15 +21,37 @@ class ModelConfig(_BaseModel):
     dropout_rate: float = Field(default=0.0, description="Dropout rate of the model")
 
 
+class SGDOptimConfig(_BaseModel):
+    name: Literal["sgd"] = Field(
+        default="sgd", description="Name of the optimizer"
+    )
+    momentum: float = Field(default=0.9, description="Momentum for the optimizer")
+    weight_decay: float = Field(default=5e-4, description="Weight decay for the optimizer")
+
+
+ALL_OPTIMS = Union[SGDOptimConfig]
+
+
+class CosineAnnealingLRConfig(_BaseModel):
+    name: Literal["cosine_annealing"] = Field(
+        default="cosine_annealing", description="Name of the learning rate scheduler"
+    )
+    warmup_epochs: int = Field(default=10, description="Number of warmup epochs")
+    warmup_decay_rate: float = Field(default=0.1, description="Warmup decay rate for cosine annealing")
+    eta_min: float = Field(default=0.0, description="Minimum learning rate for cosine annealing")
+
+
+ALL_LR_SCHEDULERS = Union[CosineAnnealingLRConfig]
+
+
 class TrainingConfig(_BaseModel):
     batch_size: int = Field(default=128, description="Batch size for training")
     learning_rate: float = Field(default=0.1, description="Learning rate for training")
-    momentum: float = Field(default=0.9, description="Momentum for training")
-    weight_decay: float = Field(default=5e-4, description="Weight decay for training")
     epochs: int = Field(default=200, description="Number of epochs for training")
-    lr_scheduler: str = Field(default="step", description="Learning rate scheduler")
-    lr_decay_rate: float = Field(default=0.1, description="Learning rate decay rate")
-    warmup_epochs: int = Field(default=10, description="Number of warmup epochs")
+    optim: ALL_OPTIMS = Field(default_factory=SGDOptimConfig, discriminator="name",
+                              description="Optimizer configuration")
+    lr_scheduler: ALL_LR_SCHEDULERS = Field(default_factory=CosineAnnealingLRConfig, discriminator="name",
+                                             description="Learning rate scheduler configuration")
     seed: int = Field(default=42, description="Random seed for reproducibility")
 
 
